@@ -44,7 +44,7 @@ async function callClaude(messages, tools=[], system="", maxTokens=2000) {
   if (tools.length) body.tools = tools;
   const res = await fetch(ANTHROPIC_API, {
     method:"POST",
-    headers:{ "Content-Type":"application/json", "x-api-key":apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
+    headers:{ "Content-Type":"application/json" },
     body:JSON.stringify(body),
   });
   return res.json();
@@ -280,10 +280,10 @@ Geen resultaten: []`;
           await sleep(62000);
           const fallbackPrompt = `Zoek vacatures op het web voor: ${(searchQueries||[]).slice(2,5).join(", ")} in regio ${location} (30km). Directe werkgevers, actueel. JSON array max 10: [{"title":"","company":"","location":"","distance_km":0,"description":"","url":""}]`;
           const body2 = { ...body, messages: [{ role:"user", content: fallbackPrompt }], max_tokens: 2000 };
-          const res2 = await fetch(ANTHROPIC_API, { method:"POST", headers: body2.headers || { "Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true" }, body: JSON.stringify(body2) });
+          const res2 = await fetch(ANTHROPIC_API, { method:"POST", headers: { "Content-Type":"application/json" }, body: JSON.stringify(body2) });
           // rebuild properly
           const body2clean = { model:HAIKU, max_tokens:2000, system: body.system, messages:[{role:"user",content:fallbackPrompt}], tools:body.tools };
-          const res2clean = await fetch(ANTHROPIC_API, { method:"POST", headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}, body:JSON.stringify(body2clean) });
+          const res2clean = await fetch(ANTHROPIC_API, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body2clean) });
           const data2 = await res2clean.json();
           if (!data2.error) {
             const found2 = parseJSON(extractText(data2));
