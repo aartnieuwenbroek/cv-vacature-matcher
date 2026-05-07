@@ -47,7 +47,9 @@ async function callClaude(messages, tools=[], system="", maxTokens=2000) {
     headers:{ "Content-Type":"application/json" },
     body:JSON.stringify(body),
   });
-  return res.json();
+  const text = await res.text();
+  if (!text || text.trim() === "") throw new Error("Lege response van server (HTTP "+res.status+"). Controleer of ANTHROPIC_API_KEY is ingesteld in Vercel en redeploy.");
+  try { return JSON.parse(text); } catch(e) { throw new Error("Server response: " + text.slice(0,300)); }
 }
 
 const webSearchTool = [{ type:"web_search_20250305", name:"web_search" }];
@@ -262,7 +264,9 @@ Geen resultaten: []`;
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        if (!rawText || rawText.trim()==="") throw new Error("Lege response (HTTP "+res.status+"). Controleer Vercel environment variable ANTHROPIC_API_KEY en redeploy.");
+        const data = JSON.parse(rawText);
 
         if (data.error) {
           throw new Error(data.error.message);
@@ -284,7 +288,9 @@ Geen resultaten: []`;
           // rebuild properly
           const body2clean = { model:HAIKU, max_tokens:2000, system: body.system, messages:[{role:"user",content:fallbackPrompt}], tools:body.tools };
           const res2clean = await fetch(ANTHROPIC_API, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body2clean) });
-          const data2 = await res2clean.json();
+          const raw2 = await res2clean.text();
+          if (!raw2||raw2.trim()==="") { completeStatus("2e poging: lege response"); continue; }
+          const data2 = JSON.parse(raw2);
           if (!data2.error) {
             const found2 = parseJSON(extractText(data2));
             if (Array.isArray(found2) && found2.length > 0) {
