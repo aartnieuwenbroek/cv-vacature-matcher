@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CV Matcher — Extra Talent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #f4f6fa; font-family: 'Mulish', sans-serif; color: #1B2B4B; }
+    #root { min-height: 100%; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-thumb { background: #E8506A; border-radius: 99px; }
+    .spin { animation: spin 0.7s linear infinite; }
+    textarea, input, button { font-family: 'Mulish', sans-serif; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useRef } = React;
+
+const C = {
+  navy:"#1B2B4B", navyLight:"#243659", orange:"#E8506A", orangeHov:"#d03d57",
+  blue:"#2F6BFF", blueLight:"#EEF3FF", green:"#2ECC8A", greenLight:"#E8F9F3",
+  bg:"#f4f6fa", white:"#ffffff", gray:"#8494AB", grayLight:"#E8EDF5",
+  border:"#D6DEEB", text:"#1B2B4B", textMuted:"#5A6E8C",
+};
+
+const ANTHROPIC_API = "/api/claude"; // Proxy - API key staat veilig op de server
+const MODEL = "claude-sonnet-4-6";
+
+
+async function callClaude(messages, tools=[], system="", maxTokens=2000) {
+  const body = { model:MODEL, max_tokens:maxTokens, messages };
+  if (system) body.system = system;
+  if (tools.length) body.tools = tools;
+  const res = await fetch(ANTHROPIC_API, {
+    method:"POST",
+    headers:{ "Content-Type":"application/json", "x-api-key":apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
+    body:JSON.stringify(body),
+  });
+  return res.json();
+}
+
+const webSearchTool = [{ type:"web_search_20250305", name:"web_search" }];
+
+function extractText(data) {
+  if (!data || !data.content) return "";
+  return data.content.filter(b => b.type==="text").map(b => b.text).join("\n");
+}
+
+function parseJSON(text) {
+  if (!text) return null;
+  const clean = text.replace(/```json|```/g,"").trim();
+  const ai=clean.indexOf("["), az=clean.lastIndexOf("]");
+  if (ai!==-1 && az>ai) { try { return JSON.parse(clean.slice(ai,az+1)); } catch(_){} }
+  const oi=clean.indexOf("{"), oz=clean.lastIndexOf("}");
+  if (oi!==-1 && oz>oi) { try { return JSON.parse(clean.slice(oi,oz+1)); } catch(_){} }
+  return null;
+}
+
+function ETLogo({ white=false }) {
+  return (
+    <svg width="148" height="30" viewBox="0 0 148 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <text x="0" y="23" fontFamily="Mulish,sans-serif" fontWeight="900" fontSize="21" fill={white?"#fff":C.navy}>Extra </text>
+      <text x="68" y="23" fontFamily="Mulish,sans-serif" fontWeight="900" fontSize="21" fill={C.orange}>Talent</text>
+    </svg>
+  );
+}
+
+function Navbar() {
+  return (
+    <nav style={{ background:C.navy, padding:"0 32px", height:"64px", display:"flex", alignItems:"center", justifyContent:"space-between", boxShadow:"0 2px 12px rgba(27,43,75,0.18)" }}>
+      <ETLogo white />
+      
+    </nav>
+  );
+}
+
+function Hero() {
+  return (
+    <div style={{ background:`linear-gradient(135deg, ${C.navy} 0%, ${C.navyLight} 100%)`, padding:"48px 32px 56px", textAlign:"center", position:"relative", overflow:"hidden" }}>
+      <div style={{ position:"absolute", top:"-60px", right:"-60px", width:"220px", height:"220px", borderRadius:"50%", background:"rgba(232,80,106,0.1)", pointerEvents:"none" }} />
+      <div style={{ position:"absolute", bottom:"-40px", left:"-40px", width:"160px", height:"160px", borderRadius:"50%", background:"rgba(47,107,255,0.08)", pointerEvents:"none" }} />
+      <div style={{ position:"relative", zIndex:1 }}>
+        <div style={{ display:"inline-flex", alignItems:"center", gap:"6px", background:"rgba(232,80,106,0.15)", border:"1px solid rgba(232,80,106,0.3)", borderRadius:"99px", padding:"5px 16px", fontSize:"11px", fontWeight:800, color:C.orange, letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:"20px" }}>
+          ✦ AI Vacature Matcher
+        </div>
+        <h1 style={{ fontSize:"clamp(24px,5vw,40px)", fontWeight:900, color:"#fff", lineHeight:1.2, marginBottom:"14px" }}>
+          De juiste mens op<br/><span style={{ color:C.orange }}>de juiste plek.</span>
+        </h1>
+        <p style={{ color:"rgba(255,255,255,0.6)", fontSize:"15px", maxWidth:"480px", margin:"0 auto 24px", lineHeight:1.75 }}>
+          Upload je CV — we analyseren werkervaring én persoonlijkheid en zoeken passende vacatures. <strong style={{color:"#fff"}}>Geregeld!</strong>
+        </p>
+        <div style={{ display:"flex", justifyContent:"center", gap:"10px", flexWrap:"wrap" }}>
+          {[[C.green,C.greenLight,"✓ Alleen directe werkgevers"],[C.blue,C.blueLight,"📍 Binnen 30 km"],[C.orange,"rgba(232,80,106,0.15)","✦ Persoonlijkheidsanalyse"]].map(([fg,bg,label])=>(
+            <span key={label} style={{ background:bg, border:`1px solid ${fg}55`, borderRadius:"99px", padding:"5px 14px", fontSize:"12px", fontWeight:700, color:fg }}>{label}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function JobCard({ job, index }) {
+  const [open, setOpen] = useState(false);
+  const dist = job.distance_km ? job.distance_km+" km" : null;
+  const m = job.match||0;
+  const mc = m>=80?C.green:m>=60?C.blue:C.orange;
+  return (
+    <div style={{ background:C.white, border:`1px solid ${open?C.orange:C.border}`, borderRadius:"12px", marginBottom:"12px", overflow:"hidden", transition:"all 0.2s", boxShadow:open?"0 4px 20px rgba(232,80,106,0.1)":"0 2px 8px rgba(27,43,75,0.04)", animationDelay:index*0.06+"s", animation:"slideIn 0.4s ease both" }}
+      onMouseEnter={e=>{if(!open){e.currentTarget.style.borderColor=C.orange;e.currentTarget.style.boxShadow="0 4px 16px rgba(232,80,106,0.1)";}}}
+      onMouseLeave={e=>{if(!open){e.currentTarget.style.borderColor=C.border;e.currentTarget.style.boxShadow="0 2px 8px rgba(27,43,75,0.04)";}}}
+    >
+      <div style={{ padding:"18px 20px", cursor:"pointer", display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:"12px" }} onClick={()=>setOpen(!open)}>
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:"16px", fontWeight:800, color:C.navy, marginBottom:"3px" }}>{job.title}</div>
+          <div style={{ fontSize:"13px", color:C.orange, fontWeight:700 }}>{job.company}</div>
+          <div style={{ fontSize:"12px", color:C.textMuted, marginTop:"3px" }}>📍 {(job.location||"")+(dist?" · "+dist:"")}</div>
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:"6px", flexShrink:0 }}>
+          {m>0&&<div style={{ background:mc+"18", border:`1px solid ${mc}44`, borderRadius:"20px", padding:"3px 10px", fontSize:"12px", fontWeight:800, color:mc }}>{m}% match</div>}
+          <div style={{ background:C.greenLight, border:`1px solid ${C.green}44`, borderRadius:"20px", padding:"2px 10px", fontSize:"11px", fontWeight:700, color:C.green }}>✓ Direct</div>
+          <span style={{ color:C.gray, fontSize:"16px", display:"inline-block", transform:open?"rotate(180deg)":"none", transition:"transform 0.2s" }}>▾</span>
+        </div>
+      </div>
+      {open&&(
+        <div style={{ padding:"0 20px 18px", borderTop:`1px solid ${C.grayLight}`, paddingTop:"14px" }}>
+          {job.why_match&&<div style={{ background:"rgba(232,80,106,0.05)", border:"1px solid rgba(232,80,106,0.15)", borderRadius:"8px", padding:"10px 14px", marginBottom:"12px", fontSize:"13px", color:C.text, lineHeight:1.6 }}><span style={{color:C.orange,fontWeight:800}}>Waarom passend: </span>{job.why_match}</div>}
+          {job.description&&<p style={{ fontSize:"13px", color:C.textMuted, lineHeight:1.7, marginBottom:"12px" }}>{job.description}</p>}
+          {job.skills&&job.skills.length>0&&(
+            <div style={{ display:"flex", flexWrap:"wrap", gap:"6px", marginBottom:"14px" }}>
+              {job.skills.map((s,i)=><span key={i} style={{ background:C.grayLight, borderRadius:"6px", padding:"3px 10px", fontSize:"12px", color:C.textMuted, fontWeight:600 }}>{s}</span>)}
+            </div>
+          )}
+          {job.url&&<a href={job.url} target="_blank" rel="noopener noreferrer"
+            style={{ display:"inline-block", background:C.navy, color:"#fff", borderRadius:"8px", padding:"8px 18px", fontSize:"13px", fontWeight:800, textDecoration:"none" }}
+            onMouseEnter={e=>e.currentTarget.style.background=C.orange}
+            onMouseLeave={e=>e.currentTarget.style.background=C.navy}
+          >Bekijk vacature →</a>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusLine({ text, done }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:"10px", padding:"9px 0", fontSize:"14px", color:done?C.green:C.navy, fontWeight:done?700:500, borderBottom:`1px solid ${C.grayLight}` }}>
+      {done
+        ? <span style={{ fontSize:"15px", color:C.green, flexShrink:0 }}>✓</span>
+        : <div style={{ width:"14px", height:"14px", border:`2px solid ${C.grayLight}`, borderTopColor:C.orange, borderRadius:"50%", flexShrink:0 }} className="spin" />
+      }
+      {text}
+    </div>
+  );
+}
+
+function App() {
+
+  const [cvText, setCvText] = useState("");
+  const [pdfData, setPdfData] = useState(null);
+  const [fileName, setFileName] = useState(null);
+  const [step, setStep] = useState("idle");
+  const [statusLines, setStatusLines] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [errorMsg, setErrorMsg] = useState("");
+  const fileRef = useRef();
+
+
+
+  const addStatus = (text) => setStatusLines(prev => {
+    if (prev.length>0 && !prev[prev.length-1].done) { const u=[...prev]; u[u.length-1]={text,done:false}; return u; }
+    return [...prev,{text,done:false}];
+  });
+  const completeStatus = (text) => setStatusLines(prev => {
+    if (!prev.length) return prev; const u=[...prev]; u[u.length-1]={text,done:true}; return u;
+  });
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    setFileName(file.name);
+    if (file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")) {
+      const buf=await file.arrayBuffer(); const bytes=new Uint8Array(buf);
+      let bin=""; for(let i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+      setPdfData({base64:btoa(bin)}); setCvText("");
+    } else { setCvText(await file.text()); setPdfData(null); }
+  };
+
+  const handleDrop = (e)=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) handleFile(f); };
+
+  const run = async () => {
+    if (!cvText.trim()&&!pdfData) return;
+    setStep("working"); setJobs([]); setProfile(null); setErrorMsg(""); setStatusLines([]);
+    try {
+      const sleep = (ms)=>new Promise(r=>setTimeout(r,ms));
+      addStatus("CV analyseren: werkervaring & persoonlijkheid…");
+      const analysisPrompt = `Analyseer dit CV grondig. Geef ALLEEN geldige JSON:
+{"name":"","location":"(woonplaats/stad)","current_title":"(recentste functie)","hard_skills":["max 8"],"soft_skills":["max 5"],"experience_years":0,"personality_summary":"(1 zin: werkstijl en drijfveer)","search_queries":["8 tot 10 zoektermen: varieer op functietitel (NL+EN synoniemen), sector, en specificaties. Voorbeelden: 'customer service medewerker Rotterdam', 'klantenservice logistiek Rotterdam', 'customer service representative Rotterdam', 'frontoffice medewerker Rotterdam', 'expeditie medewerker Rotterdam site:werkenbij.nl OR site:indeed.nl OR site:nationale-vacaturebank.nl OR site:linkedin.com/jobs'],"summary":"(1 zin)"}`;
+      const content = pdfData
+        ? [{type:"document",source:{type:"base64",media_type:"application/pdf",data:pdfData.base64}},{type:"text",text:analysisPrompt}]
+        : [{type:"text",text:analysisPrompt+"\n\nCV:\n"+cvText.slice(0,3000)}];
+      const analysisData = await callClaude([{role:"user",content}],[],"Je bent een senior HR-consultant. Geef altijd alleen geldige JSON terug, geen markdown.",2000);
+      if (analysisData.error) throw new Error("API fout: "+analysisData.error.type+" — "+analysisData.error.message);
+      if (!analysisData.content?.length) throw new Error("Lege response. stop_reason: "+(analysisData.stop_reason||"?"));
+      const parsedProfile = parseJSON(extractText(analysisData));
+      if (!parsedProfile) throw new Error("JSON parsing mislukt. Response: "+extractText(analysisData).slice(0,200));
+      setProfile(parsedProfile);
+      completeStatus("Profiel: "+(parsedProfile.current_title||"onbekend")+" · "+(parsedProfile.location||"onbekende locatie"));
+
+
+      const location = parsedProfile.location||"Nederland";
+      const hardSkills = (parsedProfile.hard_skills||[]).join(", ");
+      const searchQueries = parsedProfile.search_queries||[(parsedProfile.current_title||"professional")+" "+location];
+      const allJobs = [];
+      const HAIKU = "claude-haiku-4-5-20251001";
+      const BUREAUS = ["randstad","yacht","hays","brunel","manpower","adecco","michael page","robert half","tempo-team","undutchables","unique","olympia","staffing","detachering","uitzend","recruitment","headhunter","werving en selectie"];
+
+      // ── Één grote zoekopdracht met 3 gerichte queries in 1 call ─────────────
+      // Wacht 62s zodat token teller na CV-analyse leeg is
+      for (let s = 62; s > 0; s--) {
+        addStatus(`Zoeken start over ${s}s…`);
+        await sleep(1000);
+      }
+
+      addStatus("Vacatures zoeken op indeed.nl, nationale-vacaturebank.nl, linkedin.com…");
+
+      const bigSearchPrompt = `Zoek op het web naar openstaande vacatures in Nederland voor een kandidaat met dit profiel:
+- Functie: ${parsedProfile.current_title}
+- Skills: ${hardSkills.slice(0,150)}
+- Woonplaats: ${location} (max 30km afstand)
+
+Doorzoek ACTIEF deze sites: indeed.nl, nationale-vacaturebank.nl, linkedin.com/jobs, jobbird.com, werkenbij-sites van logistieke bedrijven, intermediair.nl.
+
+Gebruik meerdere zoektermen zoals: "${(searchQueries||[]).slice(0,4).join('", "')}"
+
+Geef alle gevonden vacatures terug. Alleen directe werkgevers — NIET: ${BUREAUS.slice(0,8).join(", ")}.
+JSON array, zo veel mogelijk resultaten (min 5, max 15):
+[{"title":"","company":"","location":"","distance_km":0,"description":"(2 zinnen)","url":""}]
+Geen resultaten: []`;
+
+      try {
+        const body = {
+          model: HAIKU,
+          max_tokens: 3000,
+          system: "Je bent een recruitment specialist. Zoek uitgebreid via meerdere websearches naar actuele vacatures. Geef zo veel mogelijk unieke, actuele vacatures van directe werkgevers terug als JSON array.",
+          messages: [{ role: "user", content: bigSearchPrompt }],
+          tools: [{ type: "web_search_20250305", name: "web_search" }]
+        };
+        const res = await fetch(ANTHROPIC_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+
+        if (data.error) {
+          throw new Error(data.error.message);
+        }
+
+        const found = parseJSON(extractText(data));
+        if (Array.isArray(found) && found.length > 0) {
+          const clean = found.filter(j => !BUREAUS.some(b => (j.company||"").toLowerCase().includes(b)));
+          allJobs.push(...clean);
+          completeStatus(`${clean.length} vacatures gevonden`);
+        } else {
+          completeStatus("Geen vacatures gevonden in eerste zoekopdracht");
+          // Fallback: tweede poging met andere termen
+          addStatus("Tweede zoekopdracht met andere zoektermen…");
+          await sleep(62000);
+          const fallbackPrompt = `Zoek vacatures op het web voor: ${(searchQueries||[]).slice(2,5).join(", ")} in regio ${location} (30km). Directe werkgevers, actueel. JSON array max 10: [{"title":"","company":"","location":"","distance_km":0,"description":"","url":""}]`;
+          const body2 = { ...body, messages: [{ role:"user", content: fallbackPrompt }], max_tokens: 2000 };
+          const res2 = await fetch(ANTHROPIC_API, { method:"POST", headers: body2.headers || { "Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true" }, body: JSON.stringify(body2) });
+          // rebuild properly
+          const body2clean = { model:HAIKU, max_tokens:2000, system: body.system, messages:[{role:"user",content:fallbackPrompt}], tools:body.tools };
+          const res2clean = await fetch(ANTHROPIC_API, { method:"POST", headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"}, body:JSON.stringify(body2clean) });
+          const data2 = await res2clean.json();
+          if (!data2.error) {
+            const found2 = parseJSON(extractText(data2));
+            if (Array.isArray(found2) && found2.length > 0) {
+              const clean2 = found2.filter(j => !BUREAUS.some(b => (j.company||"").toLowerCase().includes(b)));
+              allJobs.push(...clean2);
+              completeStatus(`${clean2.length} vacatures gevonden (2e poging)`);
+            } else completeStatus("Ook 2e poging geen resultaten");
+          }
+        }
+      } catch(e) {
+        setErrorMsg("Zoekfout: " + e.message);
+        setStep("error");
+        return;
+      }
+
+      // Match-scoring (geen websearch)
+      if (allJobs.length > 0) {
+        addStatus(`${allJobs.length} vacatures scoren op match…`);
+        try {
+          const scorePrompt = `Match-score 0-100 per vacature voor: ${parsedProfile.current_title}, skills: ${hardSkills.slice(0,100)}, persoonlijkheid: ${(parsedProfile.personality_summary||"").slice(0,100)}.
+Vacatures: ${JSON.stringify(allJobs.slice(0,15).map((j,i)=>({i,title:j.title,company:j.company,desc:(j.description||"").slice(0,80)})))}
+JSON: [{"i":0,"match":85,"why_match":"1 zin passend bij profiel","skills":["relevante skill"]}]`;
+          const sd = await callClaude([{role:"user",content:scorePrompt}],[],"HR specialist. Alleen JSON array.",1000);
+          if (!sd.error) {
+            const scores = parseJSON(extractText(sd));
+            if (Array.isArray(scores)) scores.forEach(s => {
+              if (allJobs[s.i]) { allJobs[s.i].match=s.match; allJobs[s.i].why_match=s.why_match; if(s.skills)allJobs[s.i].skills=s.skills; }
+            });
+          }
+          completeStatus("Match-scores berekend");
+        } catch(_) {}
+      }
+
+      const seen=new Set();
+      const unique=allJobs.filter(j=>{ const k=((j.company||"")+(j.title||"")).toLowerCase().replace(/\s/g,""); if(seen.has(k))return false; seen.add(k); return true; });
+      setJobs(unique.sort((a,b)=>(b.match||0)-(a.match||0)));
+      setStep("done");
+    } catch(e) { setErrorMsg(e.message); setStep("error"); }
+  };
+
+  const reset=()=>{ setStep("idle");setCvText("");setPdfData(null);setFileName(null);setProfile(null);setJobs([]);setErrorMsg("");setStatusLines([]); };
+  const canRun=!!(cvText.trim()||pdfData);
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.bg, display:"flex", flexDirection:"column" }}>
+      <Navbar />
+      <Hero />
+
+      <div style={{ maxWidth:"760px", margin:"0 auto", width:"100%", padding:"32px 20px 60px" }}>
+
+        {step==="idle"&&(
+          <div style={{ animation:"slideIn 0.4s ease" }}>
+            <div style={{ background:C.white, borderRadius:"16px", padding:"32px", boxShadow:"0 4px 24px rgba(27,43,75,0.06)", border:`1px solid ${C.border}` }}>
+              <h2 style={{ fontSize:"18px", fontWeight:800, color:C.navy, marginBottom:"20px" }}>Upload je CV</h2>
+              <div onDrop={handleDrop} onDragOver={e=>e.preventDefault()} onClick={()=>fileRef.current.click()}
+                style={{ border:`2px dashed ${C.border}`, borderRadius:"12px", padding:"32px", textAlign:"center", cursor:"pointer", marginBottom:"20px", background:C.bg, transition:"all 0.2s" }}
+                onMouseEnter={e=>{e.currentTarget.style.borderColor=C.orange;e.currentTarget.style.background="rgba(232,80,106,0.03)";}}
+                onMouseLeave={e=>{e.currentTarget.style.borderColor=C.border;e.currentTarget.style.background=C.bg;}}
+              >
+                <input ref={fileRef} type="file" accept=".txt,.pdf,.doc,.docx" style={{display:"none"}} onChange={e=>handleFile(e.target.files[0])} />
+                <div style={{fontSize:"32px",marginBottom:"10px"}}>{fileName?"📄":"⬆️"}</div>
+                {fileName
+                  ? <div><div style={{color:C.orange,fontWeight:700,fontSize:"15px"}}>{fileName}</div><div style={{fontSize:"12px",color:C.gray,marginTop:"4px"}}>Klik om te wijzigen</div></div>
+                  : <div><div style={{fontWeight:700,color:C.navy,marginBottom:"4px"}}>Sleep je CV hierheen</div><div style={{fontSize:"13px",color:C.gray}}>of klik om te uploaden · .txt · .pdf · .docx</div></div>
+                }
+              </div>
+              <div style={{ display:"flex", alignItems:"center", gap:"12px", marginBottom:"16px" }}>
+                <div style={{flex:1,height:"1px",background:C.grayLight}} />
+                <span style={{fontSize:"13px",color:C.gray,fontWeight:600}}>of plak als tekst</span>
+                <div style={{flex:1,height:"1px",background:C.grayLight}} />
+              </div>
+              <textarea value={cvText} onChange={e=>{setCvText(e.target.value);setFileName(null);setPdfData(null);}}
+                placeholder="Plak hier je CV als platte tekst — inclusief werkervaring en persoonlijkheidstekst…"
+                style={{ width:"100%", minHeight:"180px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:"10px", padding:"14px 16px", color:C.navy, fontSize:"14px", resize:"vertical", outline:"none", lineHeight:1.6, transition:"border-color 0.2s" }}
+                onFocus={e=>e.target.style.borderColor=C.orange} onBlur={e=>e.target.style.borderColor=C.border}
+              />
+              <button onClick={run} disabled={!canRun}
+                style={{ width:"100%", marginTop:"16px", padding:"15px", background:canRun?C.orange:C.grayLight, color:canRun?"#fff":C.gray, border:"none", borderRadius:"10px", fontSize:"15px", fontWeight:800, cursor:canRun?"pointer":"not-allowed", transition:"all 0.2s" }}
+                onMouseEnter={e=>{if(canRun)e.currentTarget.style.background=C.orangeHov;}}
+                onMouseLeave={e=>{if(canRun)e.currentTarget.style.background=C.orange;}}
+              >Analyseer &amp; zoek vacatures →</button>
+            </div>
+          </div>
+        )}
+
+        {step==="working"&&(
+          <div style={{animation:"slideIn 0.4s ease"}}>
+            <div style={{ background:C.white, borderRadius:"16px", padding:"28px 32px", boxShadow:"0 4px 24px rgba(27,43,75,0.06)", border:`1px solid ${C.border}` }}>
+              <div style={{display:"flex",alignItems:"center",gap:"12px",marginBottom:"24px"}}>
+                <div style={{width:"10px",height:"10px",borderRadius:"50%",background:C.orange,boxShadow:`0 0 0 4px rgba(232,80,106,0.2)`}} className="spin" />
+                <h2 style={{fontSize:"18px",fontWeight:800,color:C.navy}}>Bezig met zoeken…</h2>
+              </div>
+              {statusLines.map((s,i)=><StatusLine key={i} text={s.text} done={s.done} />)}
+            </div>
+          </div>
+        )}
+
+        {(step==="done"||step==="error")&&(
+          <div style={{animation:"slideIn 0.4s ease"}}>
+            {statusLines.length>0&&(
+              <div style={{ background:C.white, borderRadius:"12px", padding:"16px 20px", marginBottom:"20px", border:`1px solid ${C.border}`, boxShadow:"0 2px 8px rgba(27,43,75,0.04)" }}>
+                {statusLines.map((s,i)=><StatusLine key={i} text={s.text} done={s.done} />)}
+              </div>
+            )}
+
+            {profile&&(
+              <div style={{ background:`linear-gradient(135deg,${C.navy} 0%,${C.navyLight} 100%)`, borderRadius:"14px", padding:"24px 28px", marginBottom:"24px", boxShadow:"0 8px 32px rgba(27,43,75,0.15)" }}>
+                <div style={{fontSize:"11px",color:"rgba(255,255,255,0.45)",fontWeight:800,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:"10px"}}>Geanalyseerd profiel</div>
+                <div style={{fontSize:"22px",fontWeight:900,color:"#fff",marginBottom:"3px"}}>{profile.name||"—"}</div>
+                <div style={{color:C.orange,fontSize:"15px",fontWeight:700,marginBottom:"4px"}}>{profile.current_title}</div>
+                {profile.location&&<div style={{fontSize:"13px",color:"rgba(255,255,255,0.5)",marginBottom:"14px"}}>📍 {profile.location}</div>}
+                {profile.personality_summary&&(
+                  <div style={{fontSize:"13px",color:"rgba(255,255,255,0.75)",lineHeight:1.7,marginBottom:"16px",fontStyle:"italic",borderLeft:`3px solid ${C.orange}`,paddingLeft:"12px"}}>
+                    {profile.personality_summary}
+                  </div>
+                )}
+                <div style={{display:"flex",flexWrap:"wrap",gap:"6px"}}>
+                  {(profile.hard_skills||[]).map((s,i)=><span key={i} style={{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:"6px",padding:"3px 10px",fontSize:"12px",color:"#fff",fontWeight:600}}>{s}</span>)}
+                  {(profile.soft_skills||[]).map((s,i)=><span key={i} style={{background:"rgba(232,80,106,0.2)",border:`1px solid rgba(232,80,106,0.4)`,borderRadius:"6px",padding:"3px 10px",fontSize:"12px",color:C.orange,fontWeight:600}}>{s}</span>)}
+                </div>
+              </div>
+            )}
+
+            {step==="error"&&(
+              <div style={{background:"#FFF0F0",border:"1px solid #FFCDD2",borderRadius:"12px",padding:"16px 20px",color:"#C62828",marginBottom:"20px",lineHeight:1.6,fontSize:"14px"}}>
+                <strong>Fout:</strong> {errorMsg}
+              </div>
+            )}
+
+            {jobs.length>0&&(
+              <>
+                <div style={{display:"flex",alignItems:"center",gap:"12px",marginBottom:"16px"}}>
+                  <h2 style={{fontSize:"16px",fontWeight:800,color:C.navy}}>{jobs.length} vacatures gevonden</h2>
+                  <div style={{flex:1,height:"1px",background:C.grayLight}} />
+                  <span style={{fontSize:"12px",color:C.green,fontWeight:700}}>✓ Directe werkgevers · max 30 km</span>
+                </div>
+                {jobs.map((job,i)=><JobCard key={i} job={job} index={i} />)}
+              </>
+            )}
+
+            {jobs.length===0&&step==="done"&&(
+              <div style={{textAlign:"center",padding:"48px 20px",background:C.white,borderRadius:"16px",border:`1px solid ${C.border}`}}>
+                <div style={{fontSize:"36px",marginBottom:"12px"}}>🔍</div>
+                <div style={{fontSize:"17px",fontWeight:800,color:C.navy,marginBottom:"8px"}}>Geen vacatures gevonden</div>
+                <div style={{fontSize:"14px",color:C.textMuted}}>Probeer een uitgebreider CV of voeg een persoonlijkheidstekst toe.</div>
+              </div>
+            )}
+
+            <button onClick={reset}
+              style={{marginTop:"24px",width:"100%",padding:"14px",background:"transparent",border:`1.5px solid ${C.border}`,borderRadius:"10px",color:C.textMuted,fontSize:"14px",fontWeight:700,cursor:"pointer",transition:"all 0.2s"}}
+              onMouseEnter={e=>{e.currentTarget.style.borderColor=C.navy;e.currentTarget.style.color=C.navy;}}
+              onMouseLeave={e=>{e.currentTarget.style.borderColor=C.border;e.currentTarget.style.color=C.textMuted;}}
+            >← Nieuw CV uploaden</button>
+          </div>
+        )}
+      </div>
+
+      <footer style={{background:C.navy,padding:"20px 32px",marginTop:"auto"}}>
+        <div style={{maxWidth:"760px",margin:"0 auto",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"12px"}}>
+          <ETLogo white />
+          <span style={{fontSize:"12px",color:"rgba(255,255,255,0.3)"}}>© {new Date().getFullYear()} Extra Talent · Wij matchen mensen met Extra Talent</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
